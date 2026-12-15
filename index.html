@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bill Ledger</title>
+<meta name="claude:search" content="A personal billing and subscription tracker. Track recharges, app subscriptions, courses, rent, EMIs and custom categories with due dates, repeating, one-time or manual cycles, countdowns, drag-handle reordering, archive, notes, login details and a choice of currency. Works offline and backs up to a file or by copy and paste.">
+<style>
+:root{--paper:#faf8f3;--ink:#1f3b2d;--ink2:#5b6b62;--line:#e4e0d4;--card:#fff;--red:#b3261e;--amber:#9a5b00;--green:#2d6a4f;--field:#f3f1ea}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#15191a;--ink:#dfe9e3;--ink2:#97a79e;--line:#2c3434;--card:#1c2223;--red:#ff8a80;--amber:#f5b85c;--green:#7cc7a0;--field:#232a2b}}
+:root[data-theme="dark"]{--paper:#15191a;--ink:#dfe9e3;--ink2:#97a79e;--line:#2c3434;--card:#1c2223;--red:#ff8a80;--amber:#f5b85c;--green:#7cc7a0;--field:#232a2b}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+h1,h2{font-family:Georgia,"Iowan Old Style",serif;font-weight:600;margin:0}
+header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--paper);border-bottom:1px solid var(--line);padding:14px 16px;display:flex;align-items:center;gap:8px;z-index:5;flex-wrap:wrap}
+header h1{font-size:22px;flex:1}
+main{max-width:720px;margin:0 auto;padding:16px}
+button,select,input,textarea{font:inherit;color:inherit}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:40px}
+.btn.sm{min-height:34px;padding:5px 10px;font-size:14px}
+.btn.primary{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.btn.danger{color:var(--red)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+.summary div{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
+.summary b{display:block;font:600 20px Georgia,serif;overflow-wrap:anywhere}
+.summary span{font-size:13px;color:var(--ink2)}
+.tools{display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.tools input{flex:1;min-width:140px}
+.tools select{width:auto;min-width:150px}
+.hint{font-size:13px;color:var(--ink2);margin:0 0 12px}
+input,select,textarea{background:var(--field);border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%;min-height:40px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:10px;display:grid;grid-template-columns:72px 1fr;gap:14px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y;transition:box-shadow .15s,border-color .15s}
+.item.archived{opacity:.75}
+.item.dragging{box-shadow:0 10px 26px rgba(0,0,0,.2);border-color:var(--green);position:relative}
+.handle{margin-top:10px;font:700 18px/1 system-ui,sans-serif;letter-spacing:-1px;color:var(--ink2);cursor:grab;touch-action:none;padding:6px 0;user-select:none;-webkit-user-select:none;border-radius:6px;text-align:center}
+.handle:hover,.handle:active{color:var(--green)}
+.days{text-align:center;border-right:1px solid var(--line);padding-right:12px}
+.days b{display:block;font:600 30px/1 Georgia,serif}
+.days span{font-size:12px;color:var(--ink2)}
+.over{color:var(--red)}.soon{color:var(--amber)}.ok{color:var(--green)}
+.top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline}
+.name{font-weight:600;font-size:17px}
+.amt{font:600 18px Georgia,serif}
+.meta{font-size:14px;color:var(--ink2);margin-top:2px}
+.actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+details{margin-top:8px;font-size:14px}
+details summary{cursor:pointer;color:var(--ink2)}
+details dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:8px 0 0}
+details dt{color:var(--ink2)}
+details dd{margin:0;word-break:break-word}
+.empty{text-align:center;color:var(--ink2);padding:40px 12px;border:1px dashed var(--line);border-radius:10px}
+dialog{background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:12px;width:min(560px,94vw);max-height:90vh;padding:18px;overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.4)}
+dialog h2{margin-bottom:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid .full{grid-column:1/-1}
+label{display:block;font-size:13px;color:var(--ink2);margin-bottom:3px}
+.row{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.note{font-size:13px;color:var(--ink2);margin:6px 0}
+.crow{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+.crow input{flex:1}
+.sect{margin:16px 0 8px;font-size:14px;color:var(--ink2)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;font-size:14px;z-index:9;max-width:90vw}
+.toast.show{opacity:1}
+textarea.code{font:13px/1.4 ui-monospace,Menlo,monospace;min-height:140px}
+@media (max-width:520px){.grid{grid-template-columns:1fr}.summary span{font-size:12px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Bill Ledger</h1>
+  <button class="btn" id="btnSettings">Settings</button>
+  <button class="btn" id="btnBackup">Backup</button>
+  <button class="btn primary" id="btnAdd">+ Add</button>
+</header>
+
+<main>
+  <div class="summary">
+    <div><b id="sCount">0</b><span>Active bills</span></div>
+    <div><b id="sSoon">0</b><span>Due in 7 days</span></div>
+    <div><b id="sTotal">0</b><span>Due in 30 days</span></div>
+  </div>
+  <div class="tools">
+    <input id="search" type="search" placeholder="Search name, email, number">
+    <select id="filterCat"></select>
+    <select id="sortSel">
+      <option value="due">Sort by due date</option>
+      <option value="manual">Sort by my order</option>
+    </select>
+    <button class="btn" id="btnView">Archived</button>
+  </div>
+  <p class="hint">Drag the :: handle under a bill's days to reorder it.</p>
+  <div id="list"></div>
+</main>
+
+<dialog id="dlgItem">
+  <h2 id="dlgTitle">Add bill</h2>
+  <div class="grid">
+    <div class="full"><label for="fName">Name</label><input id="fName" placeholder="e.g. Jio recharge, Netflix, Rent, Laptop loan"></div>
+    <div><label for="fCat">Category</label><select id="fCat"></select></div>
+    <div><label for="fAmt">Amount</label><input id="fAmt" type="number" min="0" step="0.01" inputmode="decimal"></div>
+    <div><label for="fNext">Due date</label><input id="fNext" type="date"></div>
+    <div><label for="fCycle">Repeats</label>
+      <select id="fCycle">
+        <option value="7">Every 7 days</option><option value="15">Every 15 days</option><option value="18">Every 18 days</option>
+        <option value="28">Every 28 days</option><option value="30">Every 30 days</option><option value="31">Every 31 days</option>
+        <option value="90">Every 90 days (quarterly)</option><option value="365">Every 365 days (yearly)</option>
+        <option value="custom">Custom cycle…</option>
+        <option value="manual">Set next date by hand</option>
+        <option value="once">One time only</option>
+      </select>
+    </div>
+    <div id="customWrap" style="display:none"><label for="fCustom">Custom days</label><input id="fCustom" type="number" min="1" max="3650"></div>
+    <div class="full"><label for="fEmail">Email ID used for this account</label><input id="fEmail" type="email"></div>
+    <div><label for="fMobile">Mobile number</label><input id="fMobile" type="tel"></div>
+    <div><label for="fUser">Username / customer ID</label><input id="fUser"></div>
+    <div class="full"><label for="fPass">Password (stored unencrypted on this device)</label><input id="fPass" type="password" autocomplete="off"></div>
+    <div class="full"><label for="fNotes">Details</label><textarea id="fNotes" rows="3" placeholder="Plan, provider, account number, what it covers…"></textarea></div>
+  </div>
+  <div class="row">
+    <button class="btn" id="btnCancel">Cancel</button>
+    <button class="btn primary" id="btnSave">Save bill</button>
+  </div>
+</dialog>
+
+<dialog id="dlgPaid">
+  <h2>Enter next due date</h2>
+  <p class="note">This bill has no fixed cycle. Enter the date of the next bill.</p>
+  <label for="pDate">Next due date</label>
+  <input id="pDate" type="date">
+  <div class="row">
+    <button class="btn" id="btnPayCancel">Cancel</button>
+    <button class="btn primary" id="btnPaySave">Save date</button>
+  </div>
+</dialog>
+
+<dialog id="dlgSettings">
+  <h2>Settings</h2>
+  <div class="sect">Currency</div>
+  <select id="curSel"></select>
+
+  <div class="sect">Categories</div>
+  <p class="note">Rename a category to update its bills. Deleting a category moves its bills to Other. Other cannot be changed.</p>
+  <div id="catList"></div>
+  <div class="crow">
+    <input id="newCat" placeholder="New category name" maxlength="40">
+    <button class="btn primary sm" id="btnAddCat">Add</button>
+  </div>
+  <div class="row"><button class="btn" id="btnSetClose">Done</button></div>
+</dialog>
+
+<dialog id="dlgBackup">
+  <h2>Backup and restore</h2>
+  <p class="note">Your bills are saved on this device and open offline. Download a backup file and keep it safe. To restore, choose a backup file, or paste backup text below and press Restore.</p>
+  <div class="row" style="margin-top:0;justify-content:flex-start">
+    <button class="btn primary" id="btnExport">Download backup file</button>
+    <label class="btn" for="fileIn" style="display:inline-flex;align-items:center;color:var(--ink)">Choose backup file</label>
+    <input id="fileIn" type="file" accept="application/json,.json" style="display:none">
+  </div>
+  <textarea class="code" id="bkText" spellcheck="false" style="margin-top:10px" placeholder="Backup text appears here"></textarea>
+  <div class="row">
+    <button class="btn" id="btnCopy">Copy text</button>
+    <button class="btn" id="btnRestore">Restore</button>
+    <button class="btn" id="btnBkClose">Close</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+const KEY="billLedger.v1";
+const DEFAULT_CATS=["Mobile Recharge","App Subscription","Course","Rent","EMI","Other"];
+const CURRENCIES=["INR","USD","EUR","GBP","AED","SAR","JPY","CAD","AUD","SGD"];
+const OTHER="Other";
+const $=id=>document.getElementById(id);
+
+let data=normalize(load());
+let editId=null, payId=null, view="active", sortMode="due", dragId=null, pend=null, dlApi=null;
+
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.items))return d}catch(e){}return{items:[]}}
+function normalize(d){
+  d.items=Array.isArray(d.items)?d.items:[];
+  d.cats=Array.isArray(d.cats)&&d.cats.length?d.cats.filter(c=>typeof c==="string"&&c.trim()):DEFAULT_CATS.slice();
+  if(!d.cats.includes(OTHER))d.cats.push(OTHER);
+  d.currency=CURRENCIES.includes(d.currency)?d.currency:"INR";
+  d.items.forEach(i=>{if(!d.cats.includes(i.cat))i.cat=OTHER});
+  return d;
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){toast("Could not save on this device")}}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2200)}
+function todayMid(){const d=new Date();d.setHours(0,0,0,0);return d}
+function parseD(s){const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)}
+function keyOf(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function addDays(s,n){const d=parseD(s);d.setDate(d.getDate()+n);return keyOf(d)}
+function daysLeft(s){return Math.round((parseD(s)-todayMid())/864e5)}
+function fmtDate(s){return parseD(s).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})}
+function money(n){try{return new Intl.NumberFormat(undefined,{style:"currency",currency:data.currency,maximumFractionDigits:2}).format(Number(n||0))}catch(e){return Number(n||0).toFixed(2)+" "+data.currency}}
+function cycleText(c){return c==="once"?"One time":c==="manual"?"Set by hand":c===365?"Yearly":c+" days"}
+
+function status(it){
+  if(it.archived)return{cls:"",big:"✓",sub:"archived"};
+  const n=daysLeft(it.next);
+  if(n<0)return{cls:"over",big:String(-n),sub:"days late"};
+  if(n===0)return{cls:"over",big:"0",sub:"due today"};
+  if(n<=7)return{cls:"soon",big:String(n),sub:n===1?"day left":"days left"};
+  return{cls:"ok",big:String(n),sub:"days left"};
+}
+
+function render(){
+  const q=$("search").value.trim().toLowerCase(), cat=$("filterCat").value;
+  const isArch=view==="archived";
+  let list=data.items.filter(it=>!!it.archived===isArch&&(!cat||it.cat===cat)&&(!q||[it.name,it.email,it.mobile,it.user,it.notes].some(v=>String(v||"").toLowerCase().includes(q))));
+  if(sortMode==="due")list=[...list].sort((a,b)=>daysLeft(a.next)-daysLeft(b.next));
+
+  const act=data.items.filter(i=>!i.archived);
+  const soon=act.filter(i=>{const n=daysLeft(i.next);return n>=0&&n<=7}).length;
+  const total=act.filter(i=>{const n=daysLeft(i.next);return n>=0&&n<=30}).reduce((s,i)=>s+Number(i.amt||0),0);
+  $("sCount").textContent=act.length;
+  $("sSoon").textContent=soon;
+  $("sTotal").textContent=money(total);
+  $("btnView").textContent=isArch?"Back to active":"Archived ("+(data.items.length-act.length)+")";
+  $("sortSel").value=sortMode;
+
+  if(!list.length){
+    $("list").innerHTML=isArch?'<div class="empty">Nothing archived. Archive a bill to hide it here without deleting it.</div>'
+      :!data.items.length?'<div class="empty">No bills yet.<br>Tap <b>+ Add</b> to track a recharge, subscription, course, rent or EMI.</div>'
+      :!act.length?'<div class="empty">All bills are archived. Tap <b>Archived</b> to view them.</div>'
+      :'<div class="empty">No bills match this search.</div>';
+    return;
+  }
+
+  $("list").innerHTML=list.map(it=>{
+    const s=status(it);
+    const payLabel=it.cycle==="once"?"Paid, archive":it.cycle==="manual"?"Set next date":"Mark paid";
+    const btns=isArch
+      ?`<button class="btn sm" data-act="restore" data-id="${it.id}">Restore</button><button class="btn sm danger" data-act="del" data-id="${it.id}">Delete</button>`
+      :`<button class="btn sm" data-act="paid" data-id="${it.id}">${payLabel}</button><button class="btn sm" data-act="edit" data-id="${it.id}">Edit</button><button class="btn sm" data-act="archive" data-id="${it.id}">Archive</button>`;
+    return `<article class="item${it.archived?" archived":""}${dragId===it.id?" dragging":""}" data-id="${it.id}">
+      <div class="days ${s.cls}"><b>${s.big}</b><span>${s.sub}</span>${isArch?"":'<div class="handle" title="Drag to reorder" aria-label="Drag to reorder">::</div>'}</div>
+      <div>
+        <div class="top"><span class="name">${esc(it.name)}</span><span class="amt">${money(it.amt)}</span></div>
+        <div class="meta">${esc(it.cat)} · Due ${fmtDate(it.next)} · ${cycleText(it.cycle)}</div>
+        <details>
+          <summary>Details and login</summary>
+          <dl>
+            <dt>Email</dt><dd>${esc(it.email)||"—"}</dd>
+            <dt>Mobile</dt><dd>${esc(it.mobile)||"—"}</dd>
+            <dt>Username / ID</dt><dd>${esc(it.user)||"—"}</dd>
+            <dt>Password</dt><dd>${it.pass?`<span data-pw="${it.id}" data-shown="0">••••••••</span> <button class="btn sm" data-act="pw" data-id="${it.id}">Show</button>`:"—"}</dd>
+            <dt>Notes</dt><dd>${esc(it.notes)||"—"}</dd>
+          </dl>
+        </details>
+        <div class="actions">${btns}</div>
+      </div>
+    </article>`;
+  }).join("");
+}
+
+function refreshCatSelects(){
+  const cur=$("fCat").value, filt=$("filterCat").value;
+  $("fCat").innerHTML=data.cats.map(c=>`<option>${esc(c)}</option>`).join("");
+  $("filterCat").innerHTML='<option value="">All categories</option>'+data.cats.map(c=>`<option>${esc(c)}</option>`).join("");
+  if(cur&&data.cats.includes(cur))$("fCat").value=cur;
+  if(filt&&data.cats.includes(filt))$("filterCat").value=filt;
+}
+
+function openEdit(it){
+  editId=it?it.id:null;
+  refreshCatSelects();
+  $("dlgTitle").textContent=it?"Edit bill":"Add bill";
+  $("fName").value=it?it.name:"";
+  $("fCat").value=it?it.cat:data.cats[0];
+  $("fAmt").value=it?it.amt:"";
+  $("fNext").value=it?it.next:keyOf(todayMid());
+  const c=it?it.cycle:28;
+  const std=["7","15","18","28","30","31","90","365","once","manual"];
+  if(std.includes(String(c))){$("fCycle").value=String(c);$("customWrap").style.display="none";$("fCustom").value=""}
+  else{$("fCycle").value="custom";$("customWrap").style.display="block";$("fCustom").value=c}
+  $("fEmail").value=it?it.email||"":"";
+  $("fMobile").value=it?it.mobile||"":"";
+  $("fUser").value=it?it.user||"":"";
+  $("fPass").value=it?it.pass||"":"";
+  $("fNotes").value=it?it.notes||"":"";
+  $("dlgItem").showModal();
+  $("fName").focus();
+}
+
+function saveForm(){
+  const name=$("fName").value.trim(), next=$("fNext").value, sel=$("fCycle").value;
+  const cycle=sel==="custom"?parseInt($("fCustom").value,10):(sel==="once"||sel==="manual")?sel:parseInt(sel,10);
+  if(!name){toast("Enter a name for this bill");$("fName").focus();return}
+  if(!next){toast("Choose the due date");return}
+  if(typeof cycle==="number"&&(!cycle||cycle<1)){toast("Enter a cycle of at least 1 day");return}
+  const rec={name,cat:$("fCat").value,amt:parseFloat($("fAmt").value)||0,next,cycle,
+    email:$("fEmail").value.trim(),mobile:$("fMobile").value.trim(),user:$("fUser").value.trim(),
+    pass:$("fPass").value,notes:$("fNotes").value.trim()};
+  if(editId){Object.assign(data.items.find(i=>i.id===editId),rec)}
+  else{data.items.push(Object.assign({id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),archived:false},rec))}
+  save();render();$("dlgItem").close();toast("Saved");
+}
+
+function markPaid(it){
+  if(it.cycle==="once"){it.archived=true;it.lastPaid=keyOf(todayMid());save();render();toast("Paid and archived");return}
+  if(it.cycle==="manual"){payId=it.id;$("pDate").value="";$("dlgPaid").showModal();return}
+  let n=it.next;
+  do{n=addDays(n,it.cycle)}while(daysLeft(n)<0);
+  it.next=n;it.lastPaid=keyOf(todayMid());
+  save();render();toast("Next bill set for "+fmtDate(n));
+}
+
+/* ---------- Smooth drag-handle reorder ---------- */
+const listEl=$("list");
+let drag=null;
+function setT(){drag.el.style.transform="translateY("+(drag.dy-drag.shift)+"px)"}
+function swapDom(other,after){
+  const el=drag.el, items=[...listEl.querySelectorAll(".item")];
+  const tops=new Map(items.map(x=>[x,x.offsetTop]));
+  const beforeTop=el.offsetTop;
+  if(after)listEl.insertBefore(other,el);else listEl.insertBefore(el,other);
+  drag.shift+=el.offsetTop-beforeTop;
+  setT();
+  items.forEach(x=>{
+    if(x===el)return;
+    const d=tops.get(x)-x.offsetTop;
+    if(!d)return;
+    x.style.transition="none";
+    x.style.transform="translateY("+d+"px)";
+    void x.offsetHeight;
+    x.style.transition="transform .22s ease";
+    x.style.transform="";
+  });
+}
+function moveDrag(){
+  const el=drag.el;
+  let moved=true, guard=0;
+  while(moved&&guard++<30){
+    moved=false;
+    const r=el.getBoundingClientRect(), cy=r.top+r.height/2;
+    const next=el.nextElementSibling, prev=el.previousElementSibling;
+    if(next&&next.classList.contains("item")){const nr=next.getBoundingClientRect();if(cy>nr.top+nr.height/2){swapDom(next,true);moved=true;continue}}
+    if(prev&&prev.classList.contains("item")){const pr=prev.getBoundingClientRect();if(cy<pr.top+pr.height/2){swapDom(prev,false);moved=true}}
+  }
+}
+function applyOrder(ids){
+  const set=new Set(ids);
+  const slots=[];
+  data.items.forEach((it,i)=>{if(set.has(it.id))slots.push(i)});
+  const objs=ids.map(id=>data.items.find(i=>i.id===id)).filter(Boolean);
+  slots.forEach((s,k)=>{if(objs[k])data.items[s]=objs[k]});
+  save();
+}
+listEl.addEventListener("pointerdown",e=>{
+  const h=e.target.closest(".handle");
+  if(!h||e.button!==0)return;
+  e.preventDefault();
+  const el=h.closest(".item");
+  drag={el,pid:e.pointerId,startY:e.clientY,dy:0,shift:0};
+  h.setPointerCapture(e.pointerId);
+  el.classList.add("dragging");
+  el.style.transition="none";
+  el.style.zIndex="5";
+  if(navigator.vibrate)navigator.vibrate(10);
+});
+listEl.addEventListener("pointermove",e=>{
+  if(!drag||e.pointerId!==drag.pid)return;
+  e.preventDefault();
+  drag.dy=e.clientY-drag.startY;
+  setT();
+  moveDrag();
+});
+function endDrag(e){
+  if(!drag||(e&&e.pointerId!==drag.pid))return;
+  const el=drag.el;
+  applyOrder([...listEl.querySelectorAll(".item")].map(x=>x.dataset.id));
+  el.style.transition="transform .2s ease";
+  el.style.transform="";
+  el.style.zIndex="";
+  el.classList.remove("dragging");
+  drag=null;
+  sortMode="manual";
+  setTimeout(render,210);
+}
+listEl.addEventListener("pointerup",endDrag);
+listEl.addEventListener("pointercancel",endDrag);
+
+/* ---------- Armed two-tap confirm ---------- */
+function armed(btn,fn){
+  if(btn.dataset.armed){clearTimeout(btn._t);delete btn.dataset.armed;fn();return}
+  btn.dataset.armed="1";const old=btn.textContent;btn.textContent="Tap again";
+  btn._t=setTimeout(()=>{delete btn.dataset.armed;btn.textContent=old},3000);
+}
+
+$("list").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-act]");if(!b)return;
+  const id=b.dataset.id, act=b.dataset.act, it=data.items.find(i=>i.id===id);
+  if(act==="pw"){
+    const span=document.querySelector(`[data-pw="${id}"]`);
+    const shown=span.dataset.shown==="1";
+    span.textContent=shown?"••••••••":it.pass;span.dataset.shown=shown?"0":"1";
+    b.textContent=shown?"Show":"Hide";return;
+  }
+  if(!it)return;
+  if(act==="paid")markPaid(it);
+  if(act==="edit")openEdit(it);
+  if(act==="archive"){it.archived=true;save();render();toast("Archived")}
+  if(act==="restore"){it.archived=false;save();render();toast("Restored to active")}
+  if(act==="del")armed(b,()=>{data.items=data.items.filter(i=>i.id!==id);save();render();toast("Deleted")});
+});
+
+/* ---------- Bill form and pay dialog ---------- */
+$("btnAdd").onclick=()=>openEdit(null);
+$("btnCancel").onclick=()=>$("dlgItem").close();
+$("btnSave").onclick=saveForm;
+$("fCycle").onchange=()=>{$("customWrap").style.display=$("fCycle").value==="custom"?"block":"none"};
+$("btnPayCancel").onclick=()=>$("dlgPaid").close();
+$("btnPaySave").onclick=()=>{
+  const it=data.items.find(i=>i.id===payId), d=$("pDate").value;
+  if(!it||!d){toast("Choose the next due date");return}
+  it.next=d;it.lastPaid=keyOf(todayMid());save();render();$("dlgPaid").close();toast("Next due date saved");
+};
+$("search").oninput=render;
+$("filterCat").onchange=render;
+$("sortSel").onchange=()=>{sortMode=$("sortSel").value;render()};
+$("btnView").onclick=()=>{view=view==="archived"?"active":"archived";render()};
+
+/* ---------- Settings: currency and categories ---------- */
+function renderSettings(){
+  $("curSel").innerHTML=CURRENCIES.map(c=>`<option${c===data.currency?" selected":""}>${c}</option>`).join("");
+  $("catList").innerHTML=data.cats.map(c=>{
+    const count=data.items.filter(i=>i.cat===c).length;
+    const locked=c===OTHER;
+    return `<div class="crow"><input value="${esc(c)}" data-old="${esc(c)}" aria-label="Category name" maxlength="40"${locked?" disabled":""}>
+      ${locked?`<span class="note" style="margin:0;min-width:64px">${count} bills</span>`:`<button class="btn sm danger" data-delcat="${esc(c)}">Delete</button>`}</div>`;
+  }).join("");
+}
+function renameCat(oldName,newName){
+  newName=newName.trim();
+  if(!newName||newName===oldName)return renderSettings();
+  if(data.cats.some(c=>c.toLowerCase()===newName.toLowerCase())){toast("That category already exists");return renderSettings()}
+  data.cats=data.cats.map(c=>c===oldName?newName:c);
+  data.items.forEach(i=>{if(i.cat===oldName)i.cat=newName});
+  save();refreshCatSelects();render();renderSettings();toast("Category renamed");
+}
+$("catList").addEventListener("change",e=>{
+  if(e.target.dataset.old!==undefined)renameCat(e.target.dataset.old,e.target.value);
+});
+$("catList").addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&e.target.dataset.old!==undefined)e.target.blur();
+});
+$("catList").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-delcat]");if(!b)return;
+  const name=b.dataset.delcat;
+  armed(b,()=>{
+    data.items.forEach(i=>{if(i.cat===name)i.cat=OTHER});
+    data.cats=data.cats.filter(c=>c!==name);
+    save();refreshCatSelects();render();renderSettings();toast("Deleted. Its bills are now in Other");
+  });
+});
+$("btnAddCat").onclick=()=>{
+  const name=$("newCat").value.trim();
+  if(!name){toast("Type a category name");return}
+  if(data.cats.some(c=>c.toLowerCase()===name.toLowerCase())){toast("That category already exists");return}
+  data.cats.splice(data.cats.length-1,0,name);
+  $("newCat").value="";save();refreshCatSelects();renderSettings();toast("Category added");
+};
+$("curSel").onchange=()=>{data.currency=$("curSel").value;save();render();toast("Currency set to "+data.currency)};
+$("btnSettings").onclick=()=>{renderSettings();$("dlgSettings").showModal()};
+$("btnSetClose").onclick=()=>$("dlgSettings").close();
+
+/* ---------- Backup: file export and import, plus copy/paste text ---------- */
+(async()=>{try{dlApi=await window.claude?.use?.("downloads")}catch(e){dlApi=null}})();
+function backupText(){return JSON.stringify(data,null,2)}
+function validBackup(d){
+  return d&&Array.isArray(d.items)&&d.items.every(i=>i&&i.name&&i.next&&i.cycle!==undefined);
+}
+$("btnBackup").onclick=()=>{$("bkText").value=backupText();$("dlgBackup").showModal()};
+$("btnBkClose").onclick=()=>$("dlgBackup").close();
+$("btnExport").onclick=async()=>{
+  const name="bill-ledger-backup-"+keyOf(todayMid())+".json";
+  if(dlApi){
+    try{await dlApi.save({filename:name,data:backupText()});toast("Backup file saved");return}
+    catch(e){toast("Save was declined. Copy the text instead")}
+  }
+  try{
+    const url=URL.createObjectURL(new Blob([backupText()],{type:"application/json"}));
+    const a=document.createElement("a");
+    a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+    toast("Backup file downloaded");
+  }catch(e){toast("Download not available. Copy the text instead")}
+  $("bkText").value=backupText();$("bkText").select();
+};
+$("fileIn").onchange=()=>{
+  const f=$("fileIn").files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{$("bkText").value=String(r.result);toast("File loaded. Press Restore to apply it")};
+  r.onerror=()=>toast("Could not read that file");
+  r.readAsText(f);
+  $("fileIn").value="";
+};
+$("btnCopy").onclick=()=>{
+  const t=$("bkText");t.select();
+  const done=()=>toast("Backup text copied");
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t.value).then(done,()=>{document.execCommand("copy");done()})}
+  else{document.execCommand("copy");done()}
+};
+$("btnRestore").onclick=()=>{
+  const btn=$("btnRestore");
+  let d;
+  try{d=normalize(JSON.parse($("bkText").value))}catch(e){toast("That is not a valid backup");return}
+  if(!validBackup(d)){toast("Backup is missing bill details");return}
+  armed(btn,()=>{data=d;save();refreshCatSelects();render();$("dlgBackup").close();toast("Restored "+d.items.length+" bills")});
+};
+
+refreshCatSelects();
+render();
+setInterval(render,60*60*1000);
+})();
+</script>
+</body>
+</html>
